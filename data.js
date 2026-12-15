@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797275000306,
+  "lastUpdate": 1797305418790,
   "repoUrl": "https://github.com/CliMA/Oceananigans.jl",
   "entries": {
     "Oceananigans.jl Benchmarks": [
@@ -123456,6 +123456,213 @@ window.BENCHMARK_DATA = {
           {
             "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x1x1",
             "value": 0.047811646320000005,
+            "unit": "s/timestep"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Tomás Chor",
+            "username": "tomchor",
+            "email": "tomaschor@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "bf8acf7598d740f54fb1c9494a9a6052060927cb",
+          "message": "Restore the 27-point `DynamicSmagorinsky` test filter, stop it at boundaries, and distributed testing (#6501)\n\n* Use |S| = sqrt(2 Sigma_ij Sigma_ij) in the dynamic Smagorinsky procedure\n\nThe viscosity kernel uses |S| = sqrt(2 Sigma_ij Sigma_ij), but the Sigma\nand Sigma-bar fields used to build the Germano M tensor stored\nsqrt(Sigma_ij Sigma_ij). That made M too small by sqrt(2), so the\ncoefficient and the eddy viscosity were too large by sqrt(2). Refs #5496\n\n* Rename stored strain-rate magnitude fields from Σ, Σ̄ to S, S̄\n\n* Restore Σ, Σ̄ notation for the stored strain-rate magnitude\n\n* Regression truth data v4 for the corrected strain-rate magnitude\n\n* Restore the 27-point DynamicSmagorinsky test filter and stop it at boundaries\n\nThe test filter is again the three-point filter (¼, ½, ¼) along each direction, which is\nℑxyzᶜᶜᶜ(ℑxyzᶠᶠᶠ(f)) away from boundaries (#6426). It is not applied across `Closed` or `Open`\nsides, so the dynamic procedure reads nothing beyond the halo layer that `fill_halo_regions!`\nwrites (#6479), and the filter-width ratio follows the number of filtered directions.\n`Flat` directions are left unfiltered instead of being read out of bounds.\n\nCo-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>\n\n* Restore the 27-point DynamicSmagorinsky test filter and stop it at boundaries\n\nThe test filter is again the three-point filter (¼, ½, ¼) along each direction, which is\nℑxyzᶜᶜᶜ(ℑxyzᶠᶠᶠ(f)) away from boundaries (#6426). It is not applied across `Closed` or `Open`\nsides, so the dynamic procedure reads nothing beyond the halo layer that `fill_halo_regions!`\nwrites (#6479), and the filter-width ratio follows the number of filtered directions.\n`Flat` directions are left unfiltered instead of being read out of bounds.\n\nCo-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>\n\n* Regression truth data v5 for the test-filter fix\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Communicate Σ halos across ranks in the dynamic Smagorinsky procedure\n\nThe test filter reads Σ in neighboring cells, so on distributed grids its halos\nmust be filled across rank boundaries, not only locally. The Lagrangian\ninitialization also fills velocity halos first, because set! calls it after the\npressure correction and before update_state! refills them.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Simplify the dynamic Smagorinsky test filter helpers\n\nDrop the Σ̄ halo fills, which nothing reads; define test_filteredᶠ through\ntest_filteredᶜ; and use Operators.identity1 instead of a local copy.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* bump patch version\n\n* Compute Σ in the first halo layer instead of exchanging it across ranks\n\nThe test filter reads Σ one cell beyond the interior. Computing Σ there from the\nvelocity halos gives the values that the halo exchange copied in, without an MPI\nmessage.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Set ᾱ² = 6 for the (¼, ½, ¼) test filter\n\nThe (¼, ½, ¼) filter has the second moment of a box filter √6 times as wide\nas the grid spacing (Lund 1997), so the square of the filter-width ratio is 6\nin the interior and 6^(n/d) where the filter is applied along n of the d\ndirections that are not Flat.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Use size(grid) in the test filter and remove two comments\n\nsize(grid) is known at compile time for grids that carry their size in\ntheir type, while grid.Nx is read at run time. The six one-direction\nfilters now fit on one line each.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Apply suggestion from @simone-silvestri\n\nCo-authored-by: Simone Silvestri <silvestri.simone0@gmail.com>\n\n* decrease comment length\n\n* Apply suggestion from @simone-silvestri\n\nCo-authored-by: Simone Silvestri <silvestri.simone0@gmail.com>\n\n* Store the test-filtered velocities in the dynamic Smagorinsky procedure (#6515)\n\nThe dynamic procedure rebuilt the test-filtered velocities inline for every\ncomponent of the filtered strain and every product of filtered velocities.\nThey are now computed once per coefficient update into three fields, one\npoint beyond the interior, and read from there.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Update the comments above one_point_beyond_interior and three_point_filter\n\nThe three_point_filter comment described the loop that the unrolled sum\nreplaced. Also removes trailing whitespace from the unrolled sum.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Restore the loop in three_point_filter\n\nWith three explicit calls to `f`, every level of the nested test filter is inlined three times. On a V100 at 256³ that made the LM and MM kernel 3 times slower with directional averaging and 35 times slower with Lagrangian averaging, because the larger kernels spill registers to local memory, and it made compilation much slower, most of all with --check-bounds=yes. Both forms give the same results.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Use volume_kernel_parameters for Σ and the test-filtered velocities\n\nAs suggested in review. Σ and the test-filtered velocities are read one point beyond the interior, which volume_kernel_parameters covers because Smagorinsky requires halos of at least 2, so the helper that computed exactly that range is removed. With larger halos it also computes outer halo layers that nothing reads, and on an ImmersedBoundaryGrid with an active cells map it skips the cells that have no active node.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Regression truth data v6 for the test filter with ᾱ² = 6\n\nThe DynamicSmagorinsky files are regenerated with the current code and downloaded from tomchor/OceananigansArtifacts.jl at f8bd84e (glwagner/OceananigansArtifacts.jl#13).\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: SpaceOceanCorp <info@spaceoceancorp.com>\nCo-authored-by: Eliot Quon <eliot@aeolus.earth>\nCo-authored-by: Claude Fable 5.2 <noreply@anthropic.com>\nCo-authored-by: Gregory L. Wagner <wagner.greg@gmail.com>\nCo-authored-by: Simone Silvestri <silvestri.simone0@gmail.com>",
+          "timestamp": "2026-12-15T02:47:03Z",
+          "url": "https://github.com/CliMA/Oceananigans.jl/commit/bf8acf7598d740f54fb1c9494a9a6052060927cb"
+        },
+        "date": 1797305418420,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Default/tripolar 360x180x50 F64/NVIDIA TITAN V/default",
+            "value": 0.04790432169,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gv_",
+            "value": 2.1970945,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gu_",
+            "value": 2.106262,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu__rk_substep_turbulent_kinetic_energy_",
+            "value": 1.78444,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.881532,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.876252,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.874012,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_CATKE_closure_fields_",
+            "value": 0.673277,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_TKE_diffusivity_",
+            "value": 0.493246,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu__compute_w_from_continuity_",
+            "value": 0.195295,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_broadcast_kernel_cartesian",
+            "value": 0.00512,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/180x90x50",
+            "value": 0.01408469582,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/720x360x50",
+            "value": 0.18827440986,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Float Type Sweep/tripolar 360x180x50 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/F32",
+            "value": 0.026463253529999998,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/nothing",
+            "value": 0.02818517269,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE+Biharmonic",
+            "value": 0.05377705847,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE+GM+Biharmonic",
+            "value": 0.14698302997,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/nothing+nothing",
+            "value": 0.03178107872,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariant5+WENO5",
+            "value": 0.04445175947,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariant9+WENO9",
+            "value": 0.058791356759999996,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/lat_lon_zstar",
+            "value": 0.05853554273,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/immersed_lat_lon_zstar",
+            "value": 0.05419432535,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/tripolar_zstar",
+            "value": 0.05396632483,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/lat_lon",
+            "value": 0.04934237734,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/immersed_lat_lon",
+            "value": 0.04652604634,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Tracer Count Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/3 tracers",
+            "value": 0.05176577185,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_FFT_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.00232966379,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_FourierTridiagonal_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.0022667545,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_ConjugateGradient_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.01036252447,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x2x1",
+            "value": 0.03546637684,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/360x180x50",
+            "value": 0.04790432169,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Float Type Sweep/tripolar 360x180x50 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/F64",
+            "value": 0.04790432169,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE",
+            "value": 0.04790432169,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariantDefault+WENO7",
+            "value": 0.04790432169,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/tripolar",
+            "value": 0.04790432169,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Tracer Count Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/2 tracers",
+            "value": 0.04790432169,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x1x1",
+            "value": 0.04790432169,
             "unit": "s/timestep"
           }
         ]
