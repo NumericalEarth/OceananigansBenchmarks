@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797415172480,
+  "lastUpdate": 1797419793410,
   "repoUrl": "https://github.com/CliMA/Oceananigans.jl",
   "entries": {
     "Oceananigans.jl Benchmarks": [
@@ -124077,6 +124077,213 @@ window.BENCHMARK_DATA = {
           {
             "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x1x1",
             "value": 0.04785484989,
+            "unit": "s/timestep"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Simone Silvestri",
+            "username": "simone-silvestri",
+            "email": "silvestri.simone0@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "a39784ec5f3734315c189a969f75a3692a82966d",
+          "message": "Improving Oceananigans' split barotropic solver (#5812)\n\n* ciao?\n\n* improve barotropic solver\n\n* fix variance dissipation\n\n* fix dissipation\n\n* correct weights\n\n* better averaging kernels\n\n* quadratic slow stepping\n\n* ssp rk3\n\n* ready to try it out\n\n* improve efficiency of the RK barotropic substepper\n\n* more speedup improvement of the RK3Scheme\n\n* improve the tests\n\n* fix AIVA\n\n* fix tests and compact the PR\n\n* new boundary scheme\n\n* add correct ConservativeRegridding\n\n* centered scheme\n\n* Update src/Advection/boundary_weno_scheme.jl\n\nCo-authored-by: Gregory L. Wagner <wagner.greg@gmail.com>\n\n* Update src/Advection/boundary_weno_scheme.jl\n\nCo-authored-by: Gregory L. Wagner <wagner.greg@gmail.com>\n\n* Update src/Advection/boundary_weno_scheme.jl\n\nCo-authored-by: Gregory L. Wagner <wagner.greg@gmail.com>\n\n* paramters in constructor\n\n* restart CI\n\n* correct the path\n\n* try passing CWENOZ as a default\n\n* no buffer scheme\n\n* change the API to remove DecreasingOrderAdvectionScheme\n\n* fixes and back to centered default\n\n* change this\n\n* fix adaptive impliciti advection\n\n* try improving performance\n\n* revert\n\n* let's see if this fold reduces run time\n\n* speed up cwenoz\n\n* revert the\n\n* remove whitespace\n\n* small fix\n\n* remove the conservativeregridding pin\n\n* improve boundary scheme\n\n* higher order SSP\n\n* optimize\n\n* improve\n\n* use a new reconstruction type that looks into the ghost cells\n\n* correct a bit the performance\n\n* Update topologically_conditional_interpolation.jl\n\n* Apply suggestion from @simone-silvestri\n\n* Refactor GhostCells constructor and add adapt methods\n\n* reduce the diff\n\n* let's generalize\n\n* remove whitespaces and ambiguities\n\n* implement\n\n* remove deferred acceleration\n\n* rename\n\n* fix problems\n\n* fix test\n\n* change formualtion\n\n* last face index\n\n* update\n\n* fix\n\n* add a test\n\n* some fixes to clean up\n\n* more improvements\n\n* Delete test/.CondaPkg/pixi.lock\n\n* Delete test/.CondaPkg/.gitignore\n\n* Delete test/.CondaPkg/.gitattributes\n\n* Delete run_distributed_pipeline_cpu.sh\n\n* Delete test.jl\n\n* fix dissipation\n\n* speed up reconstruction\n\n* remove precompilation\n\n* divide by substeps\n\n* set it to default\n\n* Fix BCS\n\n* introduce side topologies\n\n* introduce sides topology\n\n* introduce an Open topology\n\n* fix regression tests\n\n* other fixes\n\n* rework open boundaries\n\n* use ConservativeRegridding fixes\n\n* remove unused storage\n\n* fix memory issues\n\n* restart CI\n\n* fix indices\n\n* Update Project.toml\n\n* restart CI\n\n* introduce an Open topology\n\n* other fixes\n\n* use ConservativeRegridding fixes\n\n* rework open boundaries\n\n* remove unused storage\n\n* fix memory issues\n\n* fix indices\n\n* Rework Oceananigans' boundary treatment for advection\n\n* remember to inline\n\n* compute smoothness stencils after\n\n* small orders first\n\n* as it was before\n\n* some register changes\n\n* remove extra registers\n\n* Restore main's degree trigonometry and strip trailing whitespace\n\n* add this to make tests pass\n\n* remove advection changes\n\n* stretched WENO\n\n* merge main\n\n* correct the topology\n\n* reciprocal boundary spacing\n\n* correct the sequence\n\n* fix the tests\n\n* Update src/BoundaryConditions/update_boundary_conditions.jl\n\nCo-authored-by: Tomás Chor <tomaschor@gmail.com>\n\n* change name to the storage\n\n* correct tests\n\n* fix reactant\n\n* change the API\n\n* Apply suggestion from @simone-silvestri\n\n* correct\n\n* push SSPRK3\n\n* merge stretched branch\n\n* change ss/sm05-barotropic\n\n* fix this\n\n* reconstruct only the pressure gradient\n\n* fix the SSP brnach\n\n* more elegant\n\n* Restore the tracer advection scheme in the SSP implicit step\n\n* a little more elegant\n\n* support open BCs\n\n* Update src/Models/HydrostaticFreeSurfaceModels/explicit_free_surface.jl\n\n* Update src/Models/HydrostaticFreeSurfaceModels/explicit_free_surface.jl\n\n* update free surface\n\n* validate boundary conditions\n\n* remove stretched weno for the moment\n\n* some more simplifications\n\n* some more cleanup\n\n* fix memory allocations\n\n* answer the review\n\n* fix the code\n\n* address comments\n\n* Apply suggestion from @simone-silvestri\n\n---------\n\nCo-authored-by: Gregory L. Wagner <wagner.greg@gmail.com>\nCo-authored-by: Mosè Giordano <mose@gnu.org>\nCo-authored-by: Tomás Chor <tomaschor@gmail.com>",
+          "timestamp": "2026-12-16T10:34:21Z",
+          "url": "https://github.com/CliMA/Oceananigans.jl/commit/a39784ec5f3734315c189a969f75a3692a82966d"
+        },
+        "date": 1797419792870,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Default/tripolar 360x180x50 F64/NVIDIA TITAN V/default",
+            "value": 0.04782528052,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gv_",
+            "value": 2.197394,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gu_",
+            "value": 2.099602,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu__rk_substep_turbulent_kinetic_energy_",
+            "value": 1.786261,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.875642,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.873178,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.87097,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_CATKE_closure_fields_",
+            "value": 0.6766355,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_TKE_diffusivity_",
+            "value": 0.492573,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu__compute_w_from_continuity_",
+            "value": 0.193951,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_broadcast_kernel_cartesian",
+            "value": 0.004928,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/180x90x50",
+            "value": 0.01405185026,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/720x360x50",
+            "value": 0.18815490814,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Float Type Sweep/tripolar 360x180x50 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/F32",
+            "value": 0.026355533530000003,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/nothing",
+            "value": 0.02815512306,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE+Biharmonic",
+            "value": 0.05372363455,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE+GM+Biharmonic",
+            "value": 0.14701712081,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/nothing+nothing",
+            "value": 0.03167027262,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariant5+WENO5",
+            "value": 0.044339679390000004,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariant9+WENO9",
+            "value": 0.05858063941,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/lat_lon_zstar",
+            "value": 0.058511807060000004,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/immersed_lat_lon_zstar",
+            "value": 0.05411111043,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/tripolar_zstar",
+            "value": 0.05391023344,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/lat_lon",
+            "value": 0.04929324496,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/immersed_lat_lon",
+            "value": 0.046380000819999996,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Tracer Count Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/3 tracers",
+            "value": 0.05172983513,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_FFT_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.0023658595,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_FourierTridiagonal_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.0022536604,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_ConjugateGradient_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.01084795993,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x2x1",
+            "value": 0.035684602,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/360x180x50",
+            "value": 0.04782528052,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Float Type Sweep/tripolar 360x180x50 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/F64",
+            "value": 0.04782528052,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE",
+            "value": 0.04782528052,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariantDefault+WENO7",
+            "value": 0.04782528052,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/tripolar",
+            "value": 0.04782528052,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Tracer Count Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/2 tracers",
+            "value": 0.04782528052,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x1x1",
+            "value": 0.04782528052,
             "unit": "s/timestep"
           }
         ]
