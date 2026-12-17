@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797447456152,
+  "lastUpdate": 1797516682247,
   "repoUrl": "https://github.com/CliMA/Oceananigans.jl",
   "entries": {
     "Oceananigans.jl Benchmarks": [
@@ -124491,6 +124491,213 @@ window.BENCHMARK_DATA = {
           {
             "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x1x1",
             "value": 0.04785059629,
+            "unit": "s/timestep"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Gregory L. Wagner",
+            "username": "glwagner",
+            "email": "wagner.greg@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "9e40eb44504337900a7a675d99f086fe954327ed",
+          "message": "Add asynchronous I/O for JLD2Writer, NetCDFWriter, ZarrWriter, and Checkpointer (#5573)\n\n* Add asynchronous I/O for JLD2Writer and NetCDFWriter\n\nParameterize `AbstractOutputWriter{A}` by a singleton tag (`Synchronous` or\n`Asynchronous`). Async writers run the disk-write phase on a background task\nvia `Threads.@spawn` while the GPU continues computing; the GPU→CPU copy still\nhappens synchronously on the main thread so output content is identical to\nthe sync case. A single in-flight task per writer is enforced via\n`wait_for_async_writes!`, which is called automatically at the end of `run!`.\n\nEach writer that supports async opts in by specializing `prepare_async_write`\n(fetch + GPU→CPU) and `commit_async_write!` (disk write). Sync `write_output!`\nruns both inline; async `write_output!` runs prepare inline and spawns commit.\n\nEnabled via `asynchronous=true` keyword on `JLD2Writer` and `NetCDFWriter`;\ndefault remains `false`. `Checkpointer` stays synchronous (infrequent and\ncorrectness-critical). Tests verify byte-identical output between sync and\nasync modes for both writers.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Update stale doctests so docs build passes\n\nTwo NetCDFWriter file-size doctests were off by 0.1 KiB and one\nBoundaryConditionOperation doctest expected mean=1.0842e-19 where the\noperation now produces exactly 0.0. Both predate this branch but block\nthe docs job.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Update turbulence closures doctest for qualified type name\n\nThe `slope_limiter` field now shows the fully qualified\n`Oceananigans.TurbulenceClosures.FluxTapering{Float64}` rather than the\nunqualified `FluxTapering{Float64}`.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Add doctest filter for NetCDF/JLD2 file-size drift\n\nFile sizes printed by `show(::NetCDFWriter)` and `show(::JLD2Writer)` drift\nby ~0.1 KiB across HDF5/NCDatasets minor version updates, breaking doctests\nthat aren't actually testing anything load-bearing about file size. Filter\nthe `file size: X.X UNIT` line so the doctests stay green.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Revert FluxTapering qualifier; add filter to be agnostic\n\nMy local run shows the type printed with `Oceananigans.TurbulenceClosures.`\nprefix but CI may produce the unqualified form depending on namespace\nstate. Revert the doctest to the unqualified form (the original) and add\na doctestfilter that strips the qualifier so both forms match.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Disable checkdocs to bisect docs failure\n\nLocal doctest run passes (modulo GPU-only) but CI keeps failing.\nTemporarily disable checkdocs to determine whether a missing-docstring\nwarning is the cause.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Restore checkdocs = :exports\n\nThe :none bisection didn't change the docs build outcome, so checkdocs\nwasn't the issue. Restore the standard setting.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Revert doctest fixes to bisect docs failure\n\nAfter many failed iterations adjusting doctests, restore the doctests to\ntheir pre-PR state. If docs still fails, the failure is rooted in this\nPR's core code changes (not the doctest expected outputs).\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Extend asynchronous I/O to ZarrWriter\n\nParameterize `ZarrWriter` by the I/O mode tag (`Synchronous` /\n`Asynchronous`), specialize `prepare_async_write` / `commit_async_write!`\non the serial path, and gate `Synchronous` for distributed-MPI runs so\nthe MPI-collective write path stays on the main thread.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Add commit_delay knob + async overlap test\n\nEach output writer gets a `commit_delay::Float64` field (default 0.0) that\n`commit_async_write!` sleeps on. This is a test-only knob for injecting\ndeterministic latency into the disk-write phase.\n\nThe new `test_jld2_async_overlap` uses it to prove the main thread doesn't\nblock on disk I/O: with `commit_delay = 0.5s`, `write_output!` returns in\n~4ms, the spawned task is still running afterwards, and\n`wait_for_async_writes!` blocks for ~500ms. Together these rule out the\n\"main thread did the work\" failure mode.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Add commit_throws knob + exception propagation test\n\nEach writer gets a `commit_throws::Union{Nothing,Exception}` field (default\n`nothing`). When set, `commit_async_write!` raises it — letting tests assert\nthat worker-task failures surface on the main thread at the next sync point.\n\nThe new `test_jld2_async_exception_propagation` exercises both paths:\nexplicit `wait_for_async_writes!` and the implicit wait at the start of the\nnext `write_output!`. After either, `writer.task` is cleared, so the writer\nremains usable once the error is observed.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Extend asynchronous I/O to Checkpointer (GPU only)\n\n`Checkpointer` is parameterized by `Mode` and accepts an `asynchronous` kwarg.\nPrepare materializes the prognostic state to CPU via `Adapt.adapt(Array, …)`\n— the same GPU→CPU copy that the synchronous path triggers implicitly\nduring JLD2 serialization — and commit writes the CPU snapshot.\n\nAsync is gated to GPU models. On CPU it would buy nothing (no GPU→CPU work\nto overlap) but cost an extra full-state copy, so `asynchronous=true` on a\nCPU model warns and falls back to `Synchronous`, matching the\nZarrWriter+MPI pattern.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Error on CPU+async when outputs would alias live model state\n\nOn CPU, `convert_output` returns the input array unchanged when its eltype\nmatches `eltype(array_type)` — so async writes would race with the next\n`time_step!` mutating that array. We now refuse to build such a writer at\nconstruction time with an `ArgumentError` listing the offending outputs.\n\nTriggered for any output that's an `AbstractField` (or `WindowedTimeAverage`\nof one) whose eltype matches the writer's `array_type`. GPU is unaffected:\n`convert_output` always copies via the `array_type(undef, ...)` allocation +\n`copyto!` path.\n\nCo-Authored-By: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\n\n* Bundle async state into an `asynchronous` property and share one OutputSnapshot\n\n- Writers store `asynchronous :: Synchronous | Asynchronous`; `Asynchronous` holds the\n  in-flight task, replacing the per-writer task/commit_delay/commit_throws fields\n- Replace per-writer snapshot types with a single OutputSnapshot\n- Remove test-only knobs; test the async machinery with a test-defined writer\n- Rename helpers to drop leading underscores\n- Compute JLD2 output time after fetching (fixes FilteredTimeInterval)\n- Restore docs/make.jl linkcheck_ignore from main\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Restore async checkpointer test state through the Simulation\n\n`set!(model; checkpoint)` no longer exists on main; restore with `set!(simulation; iteration)`.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Simplify asynchronous output: one write_to_disk! helper and wait(writer)\n\nDrop the Synchronous/Asynchronous writer types, OutputSnapshot and the prepare/commit methods, and asynchronous checkpointing. CPU output is always copied in convert_output. Raise the NCDatasets compat bound to 0.14.13, which locks libnetcdf calls.\n\n* Run asynchronous writes on the interactive threadpool when available\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: Claude Opus 4.7 (1M context) <noreply@anthropic.com>\nCo-authored-by: dev3 <dev3@localhost>\nCo-authored-by: Simone Silvestri <silvestri.simone0@gmail.com>",
+          "timestamp": "2026-12-17T13:27:37Z",
+          "url": "https://github.com/CliMA/Oceananigans.jl/commit/9e40eb44504337900a7a675d99f086fe954327ed"
+        },
+        "date": 1797516681908,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Default/tripolar 360x180x50 F64/NVIDIA TITAN V/default",
+            "value": 0.047875262679999996,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gv_",
+            "value": 2.196967,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gu_",
+            "value": 2.105783,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu__rk_substep_turbulent_kinetic_energy_",
+            "value": 1.784313,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.881564,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.876124,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.87398,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_CATKE_closure_fields_",
+            "value": 0.673469,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_TKE_diffusivity_",
+            "value": 0.493182,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu__compute_w_from_continuity_",
+            "value": 0.195327,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_broadcast_kernel_cartesian",
+            "value": 0.00512,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/180x90x50",
+            "value": 0.014075345159999999,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/720x360x50",
+            "value": 0.18790259708,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Float Type Sweep/tripolar 360x180x50 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/F32",
+            "value": 0.02639202639,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/nothing",
+            "value": 0.02814618762,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE+Biharmonic",
+            "value": 0.05353123075,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE+GM+Biharmonic",
+            "value": 0.14627904437,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/nothing+nothing",
+            "value": 0.03169103168,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariant5+WENO5",
+            "value": 0.04436019173,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariant9+WENO9",
+            "value": 0.058593577540000004,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/lat_lon_zstar",
+            "value": 0.058493306890000006,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/immersed_lat_lon_zstar",
+            "value": 0.0541046359,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/tripolar_zstar",
+            "value": 0.05391811372,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/lat_lon",
+            "value": 0.04930718488,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/immersed_lat_lon",
+            "value": 0.04638382149,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Tracer Count Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/3 tracers",
+            "value": 0.051757813060000005,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_FFT_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.00238584072,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_FourierTridiagonal_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.00226885111,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_ConjugateGradient_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.01032350372,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x2x1",
+            "value": 0.03548643033,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/360x180x50",
+            "value": 0.047875262679999996,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Float Type Sweep/tripolar 360x180x50 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/F64",
+            "value": 0.047875262679999996,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE",
+            "value": 0.047875262679999996,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariantDefault+WENO7",
+            "value": 0.047875262679999996,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/tripolar",
+            "value": 0.047875262679999996,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Tracer Count Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/2 tracers",
+            "value": 0.047875262679999996,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x1x1",
+            "value": 0.047875262679999996,
             "unit": "s/timestep"
           }
         ]
