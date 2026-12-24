@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798139923643,
+  "lastUpdate": 1798142591454,
   "repoUrl": "https://github.com/CliMA/Oceananigans.jl",
   "entries": {
     "Oceananigans.jl Benchmarks": [
@@ -130287,6 +130287,213 @@ window.BENCHMARK_DATA = {
           {
             "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x1x1",
             "value": 0.04616354953,
+            "unit": "s/timestep"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Gregory L. Wagner",
+            "username": "glwagner",
+            "email": "wagner.greg@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "11fd242b410c35cb981b021c36642d6612e7de00",
+          "message": "Outflow limiter for bounds-preserving WENO (#6475)\n\n* Add an outflow limiter to bounds-preserving WENO\n\n`WENO(order=5, bounds=(0, 1), outflow_limiter=true)` scales each cell's\noutgoing fluxes by the fraction `r = min(1, available / removed)` of them\nthe coming update can afford, a conservative zeroth-order FCT limiter that\nkeeps the tracer non-negative for any time step and for the stages of a\n`SplitRungeKuttaTimeStepper`, which update the step-start state with fluxes\nbuilt from a later stage. Ported from Breeze.jl PR #1211.\n\nThe bounded flux divergences are refactored into face fluxes shared with\nthe limiter; `update_outflow_limiter!(scheme, grid, c, c⁰, U, Δt, ρ=1)` is\nthe generic entry point and the models refresh the fractions through\n`update_bounds_preserving_limiters!` with the velocities their tracer\ntendencies advect with (`Advection.tracer_transport_velocities`). The split\nRK stepper caches `Ψ⁻` before the first `update_state!`, which the limiter\nreads between stages.\n\nCo-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>\n\n* Rename the outflow limiter to flux limiter and unnest it from θ\n\n`BoundsPreservation` now carries `reconstruction_limiter` (the Zhang–Shu\nrescaling θ) and `flux_limiter` (`nothing`, or a `FluxLimiter` holding the\nfraction r of each cell's outgoing fluxes and the previous pass's fractions)\nas separate fields instead of nesting r inside the θ slot. The keyword is\n`WENO(bounds=(0, 1), flux_limiter=true)`; `FluxLimitedWENO` dispatches on\n`flux_limiter` not being `Nothing`, and the `rescaling_factor` accessor is\ngone. Functions, kernel, aliases, show, doctest, getregion list and tests\nare renamed to match.\n\nCo-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>\n\n* Flux limiter: one pass by default, a column sweep option, cached face fluxes\n\nAny process that raises the fractions monotonically from zero while\nkeeping r ≤ G(r), G(r)ᵢ = min(1, (c⁰ᵢ + Iᵢ(r)) / Oᵢ), leaves the tracer\nnon-negative, and k Jacobi passes cap the effective Courant number at k,\nso the fixed four-pass loop is replaced by two instances of that lemma:\n`FluxLimiter()` takes one pass with no incoming credit (one launch, one\nhalo fill) and `FluxLimiter(credit=ColumnSweep())` sweeps each column\ndown then up, crediting the vertical neighbours in Gauss–Seidel order,\nwhich is exact for any vertical Courant number. The `provisional_fraction`\nfield is gone.\n\nThe bounded face fluxes are computed once per tracer per stage into\nface-located fields the limiter carries, and both the fraction kernels and\nthe limited `div_Uc` read them instead of reconstructing: six WENO\nreconstructions per cell per stage in total, where the tendency alone did\ntwelve.\n\n`WENO(bounds=(0, 1), flux_limiter=true)` keeps the single pass; a\n`FluxLimiter` can be passed instead. `FluxLimiter` and `ColumnSweep` are\nexported. A falling-pulse test at vertical Courant number 1.2 shows the\nsingle pass withholding the pulse and the column sweep letting it fall,\nboth non-negative and conservative.\n\nCo-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>\n\n* Group the bounds options in BoundsPreservation and rename maximum_courant_number to maximum_cfl\n\n`WENO(order=5, bounds=BoundsPreservation(0, 1; maximum_cfl=5//18, flux_limiter=...))`\ngroups the interval with the options of the limiters that keep it there;\n`bounds=(0, 1)` with the flat `maximum_cfl` and `flux_limiter` keywords\nremains as shorthand. The field and keyword are `maximum_cfl`, matching\n`cfl` in `TimeStepWizard`; the flat WENO keyword `maximum_courant_number`\nstill works with a deprecation warning. `BoundsPreservation` is exported.\nA flux limiter without bounds is now an error instead of being ignored.\n\nCo-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>\n\n* Flux limiter: forward Euler only, no stage-start state\n\nThe limiter's purpose is a Courant number above `maximum_cfl` (a large\ntime step, the explicit part of adaptive implicit vertical advection), so\nit now limits the forward Euler update of the state the fluxes are\nreconstructed from: `update_flux_limiter!(scheme, grid, c, U, Δt, ρ=1)`\ndrops the stage-start argument, `stage_start_tracer` and the `Ψ⁻` logic\nare gone, the split Runge-Kutta stepper no longer caches `Ψ⁻` before its\nfirst `update_state!`, and the SplitRungeKutta3 positivity test is\nremoved (the stage form is handled separately). The column sweep is now\ntested directly against the hand-computed fractions of a uniform column\nat vertical Courant number 1.5.\n\nCo-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>\n\n* Two-sided flux limiter for any interval\n\nThe flux limiter now keeps the tracer within `bounds` for any time step,\nnot only non-negative: each cell carries an outgoing fraction r⁻ for its\nlower bound and an incoming fraction r⁺ for its upper bound, and a face\ntakes λ = min(r⁻ of the cell it leaves, r⁺ of the cell it enters), the\ntwo-sided form of Zalesak (1979). The limited flux is Fᵐ + λ (F - Fᵐ),\nwhere Fᵐ = ρ u A cᵐⁱⁿ transports the lower bound, so a nonzero floor is\nhandled exactly for divergence-free transport and the `bounds[1] == 0`\nrestriction is lifted. The safety argument (r ≤ G(r) ⟺ both bounds hold;\nmonotone credited updates from zero stay in that set) is in the file's\nheader comment. With the flux limiter, `maximum_cfl` only sets how hard\nthe rescaling clips, which the docstrings now say.\n\nTests: forward Euler at Courant number 0.5 keeps a cube and a hole within\n[0, 1] and a cube on a floor within [2, 3], all conservative, where the\nrescaling alone undershoots and overshoots.\n\nCo-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>\n\n* Drop the column sweep: the flux limiter is a single pass\n\n`FluxLimiter()` holds only the two fraction fields and the face-flux cache;\nthe `credit` option, `ColumnSweep` and its Gauss–Seidel kernel are removed\nto keep the limiter minimal. The uniform-column test keeps the single-pass\nfraction check.\n\nCo-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>\n\n* Adaptive quadrature weight for the bounds-preserving rescaling\n\nThe Zhang-Shu rescaling splits each cell mean as c̄ = ω̂₁ c⁻ + ω̂₁ c⁺ + (1 - 2ω̂₁) p̃\nand guarantees the bounds for a forward Euler update wherever the cell's outgoing\nCourant number Λ ≤ ω̂₁. Only the cell's own weight enters its own update, so with\n`adaptive_weight=true` the weight becomes ω̂₁ = clamp(Λ, minimum_weight, maximum_cfl)\nper cell, the smallest weight that guarantees the bounds there. The lower clamp is the\nGauss-Lobatto end weight 4 / ((N + 1) (N + 3)) of WENO order N, below which smooth\nprofiles are clipped; the upper clamp keeps the meaning of `maximum_cfl` and defaults\nto 1//6 with the adaptive weight, the largest weight that leaves smooth extrema alone.\n\nΛ is computed inline in the θ kernel from the transport velocities and the Δt of the\ncoming stage, which the model hook already resolved for the flux limiter; the fixed\nweight ignores both. The weight is opt-in, so existing results do not change.\n\nCo-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>\n\n* Flux limiter notation: J for fluxes, ϑ for the face factor, R⁻/R⁺ for the cell fractions\n\nFrees λ for the Courant number and r for the WENO stencil size.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* Adaptive weight: sentinel for the unresolved clamp, buffer-scheme clamps near Bounded boundaries\n\n`minimum_weight` holds an `UnresolvedMinimumWeight` until `WENO` resolves it from the\norder, so a skeleton is neither a fixed- nor an adaptive-weight bounds and cannot enter\na kernel by mistake.\n\nNear the boundaries of a Bounded direction the faces are reconstructed by a lower-order\nbuffer scheme, whose Gauss-Lobatto end weight is larger, so the lower clamp there is the\nbuffer's 1 / (N (N + 1)) for WENO{N}, capped at maximum_cfl, with the second-order\nfall-backs taking the cap. The clamp is per direction, which is valid since the update\nstays in bounds whenever every direction's weight is at least the cell's total outgoing\nCourant number.\n\nThe docstrings now state that with the adaptive default maximum_cfl = 1//6 the rescaling\nalone no longer guarantees the bounds above Courant number 1/6 unless maximum_cfl is\nraised or the flux limiter is on.\n\nCo-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>\n\n* Flux limiter: Zalesak FCT with an upwind low-order flux\n\nReplace the floor-flux fallback, which froze the tracer where the limiter acted,\nwith flux-corrected transport: every face carries the first-order upwind flux plus\na fraction of the antidiffusive flux A = J_WENO - J_upwind. The room Q± is measured\nfrom the upwind provisional solution against the global bounds. The guarantee now\nholds for outgoing Courant numbers up to one (instead of \"any time step\"), and\nwhere the limiter acts the scheme degrades to upwind instead of stalling.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: Claude Fable 5.1 <noreply@anthropic.com>",
+          "timestamp": "2026-12-24T18:33:48Z",
+          "url": "https://github.com/CliMA/Oceananigans.jl/commit/11fd242b410c35cb981b021c36642d6612e7de00"
+        },
+        "date": 1798142590674,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Default/tripolar 360x180x50 F64/NVIDIA TITAN V/default",
+            "value": 0.046186421150000004,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gv_",
+            "value": 2.198672,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gu_",
+            "value": 2.1051685,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu__rk_substep_turbulent_kinetic_energy_",
+            "value": 1.110648,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.880186,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.875001,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_hydrostatic_free_surface_Gc_",
+            "value": 0.873978,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu__compute_buoyancy_gradients_",
+            "value": 0.610684,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_compute_CATKE_closure_fields_",
+            "value": 0.402093,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu__compute_w_from_continuity_",
+            "value": 0.193246,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "NSYS Kernels/EarthOcean_tripolar_360x180x50_F64_WENOVectorInvariantDefault_WENO7_CATKE_2tr/NVIDIA TITAN V/gpu_broadcast_kernel_cartesian",
+            "value": 0.004864,
+            "unit": "ms (median GPU time)"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/180x90x50",
+            "value": 0.01369718728,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/720x360x50",
+            "value": 0.18378128267000002,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Float Type Sweep/tripolar 360x180x50 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/F32",
+            "value": 0.02618730771,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/nothing",
+            "value": 0.02817699284,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE+Biharmonic",
+            "value": 0.05198665978,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE+GM+Biharmonic",
+            "value": 0.07507658966,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/nothing+nothing",
+            "value": 0.0301741324,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariant5+WENO5",
+            "value": 0.04261737106,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariant9+WENO9",
+            "value": 0.05709599069,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/lat_lon_zstar",
+            "value": 0.056456327890000005,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/immersed_lat_lon_zstar",
+            "value": 0.05332636594,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/tripolar_zstar",
+            "value": 0.05318455238,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/lat_lon",
+            "value": 0.0487438679,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/immersed_lat_lon",
+            "value": 0.04461416872,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Tracer Count Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/3 tracers",
+            "value": 0.050041856850000004,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_FFT_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.00239853564,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_FourierTridiagonal_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.0022407951,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Nonhydrostatic Pressure Solver Sweep/Nonhydrostatic_ConjugateGradient_64x64x64_F64_WENO5/NVIDIA TITAN V/64x64x64",
+            "value": 0.010932809869999999,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x2x1",
+            "value": 0.03502821397,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Resolution Sweep/tripolar F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/360x180x50",
+            "value": 0.046186421150000004,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Float Type Sweep/tripolar 360x180x50 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/F64",
+            "value": 0.046186421150000004,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Closure Sweep/tripolar 360x180x50 F64 WENOVectorInvariantDefault+WENO7/NVIDIA TITAN V/CATKE",
+            "value": 0.046186421150000004,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Advection Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/WENOVectorInvariantDefault+WENO7",
+            "value": 0.046186421150000004,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Grid Type Sweep/360x180x50 F64 WENOVectorInvariantDefault+WENO7 CATKE/NVIDIA TITAN V/tripolar",
+            "value": 0.046186421150000004,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Tracer Count Sweep/tripolar 360x180x50 F64 CATKE/NVIDIA TITAN V/2 tracers",
+            "value": 0.046186421150000004,
+            "unit": "s/timestep"
+          },
+          {
+            "name": "Distributed/tripolar 360x180x50 F64/NVIDIA TITAN V/1x1x1",
+            "value": 0.046186421150000004,
             "unit": "s/timestep"
           }
         ]
